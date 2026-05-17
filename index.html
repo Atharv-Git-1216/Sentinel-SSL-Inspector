@@ -9,8 +9,8 @@
 
     <style>
         :root {
-            --bg-color: #050b14;
-            --panel-bg: rgba(10, 17, 30, 0.85);
+            --bg-color: #030a06;
+            --panel-bg: rgba(5, 15, 10, 0.7);
             --crypto-green: #00ff66;
             --crypto-dim: rgba(0, 255, 102, 0.2);
             --danger-red: #ff2a2a;
@@ -22,35 +22,105 @@
             font-family: 'JetBrains Mono', monospace; 
             background-color: var(--bg-color);
             background-image: 
-                radial-gradient(circle at center, rgba(0, 255, 102, 0.05) 0%, transparent 70%),
                 linear-gradient(var(--crypto-dim) 1px, transparent 1px),
                 linear-gradient(90deg, var(--crypto-dim) 1px, transparent 1px);
-            background-size: 100% 100%, 30px 30px, 30px 30px;
+            background-size: 40px 40px;
             color: var(--text-main); 
             display: flex; justify-content: center; align-items: center;
-            margin: 0; min-height: 100vh; perspective: 1000px; 
+            margin: 0; min-height: 100vh; overflow: hidden;
+            perspective: 1200px; /* Crucial for 3D mouse tracking */
+        }
+
+        /* Dynamic Mouse Glow */
+        #cursor-glow {
+            position: absolute;
+            width: 400px; height: 400px;
+            background: radial-gradient(circle, rgba(0,255,102,0.15) 0%, transparent 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            z-index: 0;
+            transition: opacity 0.3s;
+        }
+
+        /* =========================================
+           CRYPTOGRAPHIC BOOT OVERLAY
+           ========================================= */
+        #boot-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: #010503;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.8s ease-out;
+        }
+
+        .lock-icon {
+            font-size: 4rem;
+            color: var(--crypto-green);
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px var(--crypto-green);
+            animation: unlockPulse 1.5s infinite alternate;
+        }
+
+        .decrypt-text {
+            color: var(--crypto-green);
+            font-size: 1.2rem;
+            letter-spacing: 4px;
+            text-shadow: 0 0 10px var(--crypto-green);
+            height: 30px;
+        }
+
+        .progress-bar-container {
+            width: 300px; height: 4px;
+            background: #112215;
+            margin-top: 20px;
+            border-radius: 2px;
+            overflow: hidden;
+            box-shadow: 0 0 10px var(--crypto-dim);
+        }
+        .progress-bar {
+            height: 100%; width: 0%;
+            background: var(--crypto-green);
+            box-shadow: 0 0 10px var(--crypto-green);
+            transition: width 0.1s linear;
+        }
+
+        @keyframes unlockPulse { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(1.1); opacity: 1; } }
+
+        /* =========================================
+           MAIN APP (3D Tilt Card)
+           ========================================= */
+        #main-app {
+            opacity: 0;
+            display: none; 
+            z-index: 10;
         }
 
         .card { 
             background: var(--panel-bg); 
             padding: 2.5rem; 
             border-radius: 12px; 
-            border: 1px solid rgba(0, 255, 102, 0.3); 
-            box-shadow: 0 0 40px rgba(0, 255, 102, 0.1), inset 0 0 20px rgba(0, 255, 102, 0.05);
-            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 255, 102, 0.4); 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 0 20px rgba(0, 255, 102, 0.05);
+            backdrop-filter: blur(15px);
             width: 100%; max-width: 600px;
             transform-style: preserve-3d;
-            transform: rotateX(2deg);
+            transition: transform 0.1s ease-out; /* Smooths the mouse tilt */
         }
 
-        h2 { color: var(--crypto-green); margin-top: 0; text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 0 10px var(--crypto-green); }
-        .subtitle { font-size: 0.85rem; color: #64748b; margin: 0 0 20px 0; }
+        h2 { color: var(--crypto-green); margin-top: 0; text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 0 10px var(--crypto-green); transform: translateZ(30px); }
+        .subtitle { font-size: 0.85rem; color: #64748b; margin: 0 0 20px 0; transform: translateZ(20px); }
 
-        .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 20px; transform: translateZ(40px); }
         
         input { 
-            flex-grow: 1; padding: 12px 15px; border-radius: 6px; border: 1px solid #334155; 
-            background: rgba(0,0,0,0.5); color: var(--crypto-green); font-family: 'JetBrains Mono', monospace; font-size: 1rem; outline: none;
+            flex-grow: 1; padding: 12px 15px; border-radius: 6px; border: 1px solid #1e3a29; 
+            background: rgba(0,0,0,0.6); color: var(--crypto-green); font-family: 'JetBrains Mono', monospace; font-size: 1rem; outline: none;
+            transition: all 0.3s;
         }
         input:focus { border-color: var(--crypto-green); box-shadow: 0 0 15px var(--crypto-dim); }
 
@@ -61,12 +131,13 @@
         button:hover { background: var(--crypto-green); color: #000; box-shadow: 0 0 20px var(--crypto-green); }
 
         .report-card {
-            background: rgba(0, 0, 0, 0.6);
-            border: 1px solid #334155;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #1e3a29;
             border-radius: 8px;
             padding: 20px;
             display: none;
             position: relative;
+            transform: translateZ(25px); /* Pops the report off the background */
         }
 
         .grade-badge {
@@ -76,12 +147,14 @@
             border-radius: 50%;
             display: flex; justify-content: center; align-items: center;
             font-size: 2rem; font-weight: bold;
-            border: 3px solid #334155;
+            border: 3px solid #1e3a29;
             text-shadow: 0 0 10px rgba(255,255,255,0.5);
+            background: #000;
+            transform: translateZ(50px); /* Makes the badge float highest */
         }
 
-        .data-row { margin-bottom: 12px; font-size: 0.95rem; border-bottom: 1px dashed #334155; padding-bottom: 8px; }
-        .data-label { color: #94a3b8; display: inline-block; width: 120px; }
+        .data-row { margin-bottom: 12px; font-size: 0.95rem; border-bottom: 1px dashed #1e3a29; padding-bottom: 8px; }
+        .data-label { color: #64748b; display: inline-block; width: 120px; }
         .data-value { color: var(--text-main); font-weight: bold; }
         
         .value-green { color: var(--crypto-green); text-shadow: 0 0 8px var(--crypto-dim); }
@@ -93,34 +166,119 @@
 </head>
 <body>
 
-    <div class="card">
-        <h2>🔒 Phase 8: SSL/TLS Inspector</h2>
-        <p class="subtitle">CRYPTOGRAPHIC HANDSHAKE ANALYZER // PORT: 5006</p>
-        
-        <div class="input-group">
-            <input type="text" id="domainInput" placeholder="Enter domain (e.g., vitbhopal.ac.in)">
-            <button onclick="scanSSL()" id="scanBtn">Inspect</button>
-        </div>
+    <div id="cursor-glow"></div>
 
-        <div id="reportCard" class="report-card">
-            <div id="gradeBadge" class="grade-badge">-</div>
+    <div id="boot-screen">
+        <div class="lock-icon" id="lockIcon">🔒</div>
+        <div class="decrypt-text" id="decryptText">0x00000000</div>
+        <div class="progress-bar-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+    </div>
+
+    <div id="main-app">
+        <div class="card" id="tiltCard">
+            <h2>🔒 Phase 8: SSL/TLS Inspector</h2>
+            <p class="subtitle">CRYPTOGRAPHIC HANDSHAKE ANALYZER // PORT: 5006</p>
             
-            <div id="loadingText" class="pulse" style="display: none; color: var(--crypto-green); margin-bottom: 15px;">
-                > INTERROGATING SERVER CRYPTOGRAPHY...
+            <div class="input-group">
+                <input type="text" id="domainInput" placeholder="Enter domain (e.g., vitbhopal.ac.in)">
+                <button onclick="scanSSL()" id="scanBtn">Inspect</button>
             </div>
 
-            <div id="certData">
-                <div class="data-row"><span class="data-label">TARGET:</span> <span class="data-value" id="valDomain">-</span></div>
-                <div class="data-row"><span class="data-label">ISSUER:</span> <span class="data-value" id="valIssuer">-</span></div>
-                <div class="data-row"><span class="data-label">SUBJECT:</span> <span class="data-value" id="valSubject">-</span></div>
-                <div class="data-row"><span class="data-label">PROTOCOL:</span> <span class="data-value" id="valProtocol">-</span></div>
-                <div class="data-row"><span class="data-label">CIPHER:</span> <span class="data-value" id="valCipher">-</span></div>
-                <div class="data-row" style="border: none;"><span class="data-label">EXPIRY:</span> <span class="data-value" id="valDays">-</span></div>
+            <div id="reportCard" class="report-card">
+                <div id="gradeBadge" class="grade-badge">-</div>
+                
+                <div id="loadingText" class="pulse" style="display: none; color: var(--crypto-green); margin-bottom: 15px;">
+                    > INTERROGATING SERVER CRYPTOGRAPHY...
+                </div>
+
+                <div id="certData">
+                    <div class="data-row"><span class="data-label">TARGET:</span> <span class="data-value" id="valDomain">-</span></div>
+                    <div class="data-row"><span class="data-label">ISSUER:</span> <span class="data-value" id="valIssuer">-</span></div>
+                    <div class="data-row"><span class="data-label">SUBJECT:</span> <span class="data-value" id="valSubject">-</span></div>
+                    <div class="data-row"><span class="data-label">PROTOCOL:</span> <span class="data-value" id="valProtocol">-</span></div>
+                    <div class="data-row"><span class="data-label">CIPHER:</span> <span class="data-value" id="valCipher">-</span></div>
+                    <div class="data-row" style="border: none;"><span class="data-label">EXPIRY:</span> <span class="data-value" id="valDays">-</span></div>
+                </div>
             </div>
         </div>
     </div>
 
     <script>
+        // --- 3D MOUSE TRACKING ENGINE ---
+        document.addEventListener('mousemove', (e) => {
+            // 1. Move the background flashlight
+            const glow = document.getElementById('cursor-glow');
+            glow.style.left = e.clientX + 'px';
+            glow.style.top = e.clientY + 'px';
+
+            // 2. Tilt the main card (Parallax effect)
+            const card = document.getElementById('tiltCard');
+            if(document.getElementById('main-app').style.display === 'block') {
+                const xAxis = (window.innerWidth / 2 - e.pageX) / 30; // Divisor controls sensitivity
+                const yAxis = (window.innerHeight / 2 - e.pageY) / -30;
+                card.style.transform = `rotateY(${xAxis}deg) rotateX(${yAxis}deg)`;
+            }
+        });
+
+        // --- CRYPTOGRAPHIC BOOT SEQUENCE ---
+        const bootPhases = [
+            "BYPASSING FIREWALL...",
+            "GENERATING RSA KEYS...",
+            "NEGOTIATING CIPHER...",
+            "DECRYPTING PAYLOAD...",
+            "ACCESS GRANTED."
+        ];
+        const hexChars = "0123456789ABCDEF";
+
+        async function runDecryptionBoot() {
+            const decryptText = document.getElementById('decryptText');
+            const progressBar = document.getElementById('progressBar');
+            const bootScreen = document.getElementById('boot-screen');
+            const mainApp = document.getElementById('main-app');
+            const lockIcon = document.getElementById('lockIcon');
+
+            let progress = 0;
+
+            for (let i = 0; i < bootPhases.length; i++) {
+                // Hacker scramble effect
+                let scrambleCycles = 0;
+                const scrambleInterval = setInterval(() => {
+                    let randomHex = "";
+                    for(let j=0; j<15; j++) randomHex += hexChars[Math.floor(Math.random() * 16)];
+                    decryptText.innerText = "0x" + randomHex;
+                    scrambleCycles++;
+                }, 50);
+
+                await new Promise(r => setTimeout(r, 600)); // Wait while scrambling
+                clearInterval(scrambleInterval);
+                
+                // Show real text and advance progress
+                decryptText.innerText = bootPhases[i];
+                progress += 20;
+                progressBar.style.width = progress + "%";
+                
+                if(i === bootPhases.length - 1) {
+                    lockIcon.innerText = "🔓"; // Change lock to open
+                    decryptText.style.textShadow = "0 0 20px var(--crypto-green)";
+                }
+
+                await new Promise(r => setTimeout(r, 800)); // Pause to read text
+            }
+
+            // Fade out and reveal 3D app
+            bootScreen.style.opacity = '0';
+            setTimeout(() => {
+                bootScreen.style.display = 'none';
+                mainApp.style.display = 'block';
+                setTimeout(() => mainApp.style.opacity = '1', 50);
+            }, 800);
+        }
+
+        window.onload = runDecryptionBoot;
+
+        // --- SSL API LOGIC ---
         async function scanSSL() {
             const domain = document.getElementById('domainInput').value;
             if (!domain) return;
@@ -136,8 +294,8 @@
             certData.style.display = 'none';
             loadingText.style.display = 'block';
             badge.innerText = "-";
-            badge.style.borderColor = "#334155";
-            badge.style.color = "#334155";
+            badge.style.borderColor = "#1e3a29";
+            badge.style.color = "#1e3a29";
 
             try {
                 const response = await fetch('http://127.0.0.1:5006/api/scan-ssl', {
@@ -161,7 +319,6 @@
                     const daysEl = document.getElementById('valDays');
                     daysEl.innerText = `${data.days_left} Days (${data.status_msg})`;
                     
-                    // Styling based on security grade
                     badge.innerText = data.grade;
                     if (data.grade === 'A') {
                         badge.style.borderColor = "var(--crypto-green)";
