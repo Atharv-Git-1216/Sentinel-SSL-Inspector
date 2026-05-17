@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phase 8: SSL Inspector</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-color: #050b14;
+            --panel-bg: rgba(10, 17, 30, 0.85);
+            --crypto-green: #00ff66;
+            --crypto-dim: rgba(0, 255, 102, 0.2);
+            --danger-red: #ff2a2a;
+            --warning-yellow: #ffb700;
+            --text-main: #e2e8f0;
+        }
+
+        body { 
+            font-family: 'JetBrains Mono', monospace; 
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at center, rgba(0, 255, 102, 0.05) 0%, transparent 70%),
+                linear-gradient(var(--crypto-dim) 1px, transparent 1px),
+                linear-gradient(90deg, var(--crypto-dim) 1px, transparent 1px);
+            background-size: 100% 100%, 30px 30px, 30px 30px;
+            color: var(--text-main); 
+            display: flex; justify-content: center; align-items: center;
+            margin: 0; min-height: 100vh; perspective: 1000px; 
+        }
+
+        .card { 
+            background: var(--panel-bg); 
+            padding: 2.5rem; 
+            border-radius: 12px; 
+            border: 1px solid rgba(0, 255, 102, 0.3); 
+            box-shadow: 0 0 40px rgba(0, 255, 102, 0.1), inset 0 0 20px rgba(0, 255, 102, 0.05);
+            backdrop-filter: blur(10px);
+            width: 100%; max-width: 600px;
+            transform-style: preserve-3d;
+            transform: rotateX(2deg);
+        }
+
+        h2 { color: var(--crypto-green); margin-top: 0; text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 0 10px var(--crypto-green); }
+        .subtitle { font-size: 0.85rem; color: #64748b; margin: 0 0 20px 0; }
+
+        .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        
+        input { 
+            flex-grow: 1; padding: 12px 15px; border-radius: 6px; border: 1px solid #334155; 
+            background: rgba(0,0,0,0.5); color: var(--crypto-green); font-family: 'JetBrains Mono', monospace; font-size: 1rem; outline: none;
+        }
+        input:focus { border-color: var(--crypto-green); box-shadow: 0 0 15px var(--crypto-dim); }
+
+        button { 
+            padding: 12px 24px; background: transparent; color: var(--crypto-green); border: 1px solid var(--crypto-green);
+            border-radius: 6px; cursor: pointer; font-weight: 800; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; transition: all 0.2s ease;
+        }
+        button:hover { background: var(--crypto-green); color: #000; box-shadow: 0 0 20px var(--crypto-green); }
+
+        .report-card {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 20px;
+            display: none;
+            position: relative;
+        }
+
+        .grade-badge {
+            position: absolute;
+            top: 20px; right: 20px;
+            width: 60px; height: 60px;
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 2rem; font-weight: bold;
+            border: 3px solid #334155;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+
+        .data-row { margin-bottom: 12px; font-size: 0.95rem; border-bottom: 1px dashed #334155; padding-bottom: 8px; }
+        .data-label { color: #94a3b8; display: inline-block; width: 120px; }
+        .data-value { color: var(--text-main); font-weight: bold; }
+        
+        .value-green { color: var(--crypto-green); text-shadow: 0 0 8px var(--crypto-dim); }
+        .value-red { color: var(--danger-red); text-shadow: 0 0 8px rgba(255, 42, 42, 0.3); }
+
+        .pulse { animation: pulseText 1.5s infinite; }
+        @keyframes pulseText { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>🔒 Phase 8: SSL/TLS Inspector</h2>
+        <p class="subtitle">CRYPTOGRAPHIC HANDSHAKE ANALYZER // PORT: 5006</p>
+        
+        <div class="input-group">
+            <input type="text" id="domainInput" placeholder="Enter domain (e.g., vitbhopal.ac.in)">
+            <button onclick="scanSSL()" id="scanBtn">Inspect</button>
+        </div>
+
+        <div id="reportCard" class="report-card">
+            <div id="gradeBadge" class="grade-badge">-</div>
+            
+            <div id="loadingText" class="pulse" style="display: none; color: var(--crypto-green); margin-bottom: 15px;">
+                > INTERROGATING SERVER CRYPTOGRAPHY...
+            </div>
+
+            <div id="certData">
+                <div class="data-row"><span class="data-label">TARGET:</span> <span class="data-value" id="valDomain">-</span></div>
+                <div class="data-row"><span class="data-label">ISSUER:</span> <span class="data-value" id="valIssuer">-</span></div>
+                <div class="data-row"><span class="data-label">SUBJECT:</span> <span class="data-value" id="valSubject">-</span></div>
+                <div class="data-row"><span class="data-label">PROTOCOL:</span> <span class="data-value" id="valProtocol">-</span></div>
+                <div class="data-row"><span class="data-label">CIPHER:</span> <span class="data-value" id="valCipher">-</span></div>
+                <div class="data-row" style="border: none;"><span class="data-label">EXPIRY:</span> <span class="data-value" id="valDays">-</span></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function scanSSL() {
+            const domain = document.getElementById('domainInput').value;
+            if (!domain) return;
+
+            const btn = document.getElementById('scanBtn');
+            const reportCard = document.getElementById('reportCard');
+            const certData = document.getElementById('certData');
+            const loadingText = document.getElementById('loadingText');
+            const badge = document.getElementById('gradeBadge');
+
+            btn.innerText = "WAIT...";
+            reportCard.style.display = 'block';
+            certData.style.display = 'none';
+            loadingText.style.display = 'block';
+            badge.innerText = "-";
+            badge.style.borderColor = "#334155";
+            badge.style.color = "#334155";
+
+            try {
+                const response = await fetch('http://127.0.0.1:5006/api/scan-ssl', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ domain: domain })
+                });
+
+                const data = await response.json();
+                
+                loadingText.style.display = 'none';
+                certData.style.display = 'block';
+
+                if (data.status === "success") {
+                    document.getElementById('valDomain').innerText = data.domain;
+                    document.getElementById('valIssuer').innerText = data.issuer;
+                    document.getElementById('valSubject').innerText = data.subject;
+                    document.getElementById('valProtocol').innerText = data.version;
+                    document.getElementById('valCipher').innerText = data.cipher;
+                    
+                    const daysEl = document.getElementById('valDays');
+                    daysEl.innerText = `${data.days_left} Days (${data.status_msg})`;
+                    
+                    // Styling based on security grade
+                    badge.innerText = data.grade;
+                    if (data.grade === 'A') {
+                        badge.style.borderColor = "var(--crypto-green)";
+                        badge.style.color = "var(--crypto-green)";
+                        badge.style.boxShadow = "0 0 20px var(--crypto-dim)";
+                        daysEl.className = "data-value value-green";
+                    } else if (data.grade === 'C') {
+                        badge.style.borderColor = "var(--warning-yellow)";
+                        badge.style.color = "var(--warning-yellow)";
+                        daysEl.style.color = "var(--warning-yellow)";
+                    } else {
+                        badge.style.borderColor = "var(--danger-red)";
+                        badge.style.color = "var(--danger-red)";
+                        badge.style.boxShadow = "0 0 20px rgba(255, 42, 42, 0.2)";
+                        daysEl.className = "data-value value-red";
+                    }
+                } else {
+                    document.getElementById('valDomain').innerHTML = `<span class="value-red">${domain}</span>`;
+                    document.getElementById('valIssuer').innerText = "CONNECTION FAILED";
+                    document.getElementById('valSubject').innerText = data.error;
+                    document.getElementById('valProtocol').innerText = "N/A";
+                    document.getElementById('valCipher').innerText = "N/A";
+                    document.getElementById('valDays').innerText = "N/A";
+                    badge.innerText = "F";
+                    badge.style.borderColor = "var(--danger-red)";
+                    badge.style.color = "var(--danger-red)";
+                }
+            } catch (err) {
+                loadingText.innerText = "> FATAL ERROR: CANNOT REACH PORT 5006.";
+                loadingText.style.color = "var(--danger-red)";
+            } finally {
+                btn.innerText = "INSPECT";
+            }
+        }
+    </script>
+</body>
+</html>
